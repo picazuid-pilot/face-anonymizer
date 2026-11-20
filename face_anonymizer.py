@@ -10,6 +10,7 @@ zodat je het in OBS, Zoom, Teams, YouTube enz. als camerabron kunt kiezen.
 - Fail-safe: zonder geladen overlay wordt er automatisch gepixeld
 """
 
+import os
 import queue
 import shutil
 import subprocess
@@ -30,9 +31,19 @@ VCAM_LABEL = "Face Anonymizer"
 VCAM_OPTIONS = ["devices=1", "video_nr=10", "exclusive_caps=1", f"card_label={VCAM_LABEL}"]
 
 
+# Debian zet modinfo, lsmod en modprobe in /usr/sbin, buiten het zoekpad van gewone gebruikers
+SBIN_PATH = os.pathsep.join([os.environ.get("PATH", ""), "/usr/local/sbin", "/usr/sbin", "/sbin"])
+
+
+def _tool(name):
+    return shutil.which(name, path=SBIN_PATH) or name
+
+
 def _run(cmd, timeout=120):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        cmd = [_tool(cmd[0])] + list(cmd[1:])
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           env={**os.environ, "PATH": SBIN_PATH})
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
@@ -58,8 +69,9 @@ def repair_v4l2loopback():
     _, lsmod = _run(["lsmod"], timeout=10)
     loaded = any(line.split()[:1] == ["v4l2loopback"] for line in lsmod.splitlines())
     # Geladen zonder bruikbaar apparaat (bijv. devices=0): eerst ontladen, dan goed laden.
-    script = ("modprobe -r v4l2loopback 2>/dev/null; " if loaded else "") + \
-        "modprobe v4l2loopback " + " ".join(VCAM_OPTIONS[:3]) + f" card_label='{VCAM_LABEL}'"
+    modprobe = _tool("modprobe")
+    script = (f"{modprobe} -r v4l2loopback 2>/dev/null; " if loaded else "") + \
+        f"{modprobe} v4l2loopback " + " ".join(VCAM_OPTIONS[:3]) + f" card_label='{VCAM_LABEL}'"
     code, out = _run(["pkexec", "sh", "-c", script])
     if code == 0:
         return True, ""

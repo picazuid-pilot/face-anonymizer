@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Face Anonymizer – installatie voor Linux (getest op Ubuntu 24.04)
+# Face Anonymizer – installatie voor Linux (getest op Ubuntu 24.04 en Debian 12)
 #
 # Wat dit script doet:
 #   1. Systeempakketten installeren (Python, Tk, virtuele-camera-driver)
@@ -18,6 +18,10 @@
 # Verwijderen: ./uninstall.sh
 
 set -euo pipefail
+
+# Debian zet modinfo, lsmod en modprobe in /usr/sbin, dat voor gewone gebruikers
+# niet in het zoekpad staat (op Ubuntu wel). Zonder dit lijkt de driver te ontbreken.
+export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
 
 APP_ID="face-anonymizer"
 APP_NAME="Face Anonymizer"
@@ -234,8 +238,9 @@ make_app() {
   if [ "$vcam" = 1 ]; then
     # Virtuele camera laden als die er nog niet is (bijv. vlak na de installatie).
     # pkexec toont een gewoon wachtwoordvenster, net als OBS doet.
-    vcam_block="if modinfo v4l2loopback >/dev/null 2>&1 && ! lsmod | grep -q '^v4l2loopback'; then
-  command -v pkexec >/dev/null && pkexec modprobe v4l2loopback devices=1 video_nr=10 exclusive_caps=1 card_label=\"$CAM_LABEL\" || true
+    vcam_block="export PATH=\"\$PATH:/usr/local/sbin:/usr/sbin:/sbin\"  # Debian: modinfo/modprobe staan in /usr/sbin
+if modinfo v4l2loopback >/dev/null 2>&1 && ! lsmod | grep -q '^v4l2loopback'; then
+  command -v pkexec >/dev/null && pkexec \"\$(command -v modprobe)\" v4l2loopback devices=1 video_nr=10 exclusive_caps=1 card_label=\"$CAM_LABEL\" || true
 fi"
   fi
   cat > "$launcher" <<LAUNCH

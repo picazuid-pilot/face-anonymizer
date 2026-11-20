@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.5.3
+- **Debian:** `install.sh`, de starter en de live app vonden de virtuele-cameradriver niet, omdat `modinfo`, `lsmod` en `modprobe` op Debian in `/usr/sbin` staan (buiten het zoekpad van gewone gebruikers). Die map wordt nu altijd meegenomen
+
 ## 4.5.2
 - Camera-app: kleurcorrectie wordt **per camera** onthouden (bijv. omwisselen voor de achtercamera, automatisch voor de selfiecamera). Een eerder gekozen instelling blijft gelden voor de achtercamera
 - Onderaan de instellingen staat welk beeldformaat de camera levert, handig bij het melden van kleurproblemen
